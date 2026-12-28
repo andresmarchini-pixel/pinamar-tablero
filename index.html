@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pinamar en vivo</title>
+<meta name="description" content="Cámaras en vivo de Pinamar (Planta depuradora, Muelle y Domo) con pronóstico, viento, lluvia y mareas.">
+<style>
+  :root { --bg:#0C1B2E; --card:#0F2A39; --ink:#FFFFFF; --gray:#FFFFFFB3; --accent:#4FE0D0; --sea:#163846; --rain:#4A90E2; --warn:#F5A623; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font: 15px/1.4 -apple-system, system-ui, "Segoe UI", Arial, sans-serif; padding:16px; max-width:430px; margin:0 auto; }
+  h1 { font-size:22px; margin:0; } h2 { font-size:15px; margin:0 0 8px; color:var(--gray); font-weight:600; text-transform:uppercase; letter-spacing:.04em; }
+  header { display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:12px; }
+  .sub { color:var(--gray); font-size:13px; }
+  button { display:none; }
+  .grid { display:grid; gap:12px; grid-template-columns:1fr; }
+  .card { background:var(--card); border-radius:16px; padding:14px; }
+  .big { font-size:40px; font-weight:700; }
+  .row { display:flex; gap:12px; flex-wrap:wrap; }
+  .stat { flex:1 1 110px; } .stat b { display:block; font-size:20px; }
+  .stat span { color:var(--gray); font-size:12px; }
+  svg { width:100%; height:auto; display:block; }
+  .legend { color:var(--gray); font-size:12px; display:flex; gap:12px; margin-top:6px; }
+  .dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:4px; vertical-align:middle; }
+  .arrows { display:flex; justify-content:space-between; font-size:12px; color:var(--gray); margin-top:4px; }
+  .note { color:var(--gray); font-size:12px; margin-top:8px; }
+  .err { color:var(--warn); }
+  @media (min-width:0px) {
+    body { padding:12px; }
+    h1 { font-size:20px; }
+    .big { font-size:34px; }
+    .card { padding:12px; border-radius:14px; }
+    .stat b { font-size:17px; }
+    .stat { flex:1 1 45%; }
+    .legend, .note { font-size:13px; }
+    .arrows { font-size:14px; }
+  }
+  @media (min-width:900px) {
+    body { max-width:1200px; padding:12px; }
+    h1 { font-size:20px; } header { margin-bottom:8px; }
+    .grid { display:block; columns:3; column-gap:12px; }
+    .card, .card.wide { break-inside:avoid; margin-bottom:12px; padding:10px 12px; }
+    .card h2 { margin-bottom:6px; }
+    .grid > :nth-child(4), .grid > :nth-child(6) { break-before:column; }
+    .stat b { font-size:16px; } .big { font-size:30px; }
+  }
+  html.solo-clima .camsnap { display:none; }
+  .cams { display:grid; gap:10px; grid-template-columns:1fr; margin-bottom:12px; }
+  @media (min-width:900px) { .cams { grid-template-columns:repeat(3,1fr); } }
+  .cam { background:var(--card); border-radius:14px; padding:8px; }
+  .cam h2 { font-size:13px; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center; }
+  .live { background:#E5484D; color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:2px 7px; letter-spacing:.06em; }
+  .vbox { position:relative; aspect-ratio:16/9; background:#000; border-radius:10px; overflow:hidden; }
+  .vbox video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
+  .camMsg { display:none; position:absolute; left:8px; top:8px; background:#000000B0; color:var(--warn); font-size:13px; padding:4px 8px; border-radius:8px; z-index:2; }
+  .foot { color:var(--gray); font-size:12px; margin:8px 0 4px; text-align:center; }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>Pinamar</h1><div class="sub" id="upd">Cargando pronóstico…</div></div>
+  <button id="refresh">Actualizar</button>
+</header>
+<div id="status" class="err"></div>
+<div class="cams">
+  <section class="cam"><h2><span>Planta depuradora</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camPlanta" muted playsinline autoplay controls></video><div class="camMsg" id="camPlantaMsg"></div></div></section>
+  <section class="cam"><h2><span>Muelle</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camMuelle" muted playsinline autoplay controls></video><div class="camMsg" id="camMuelleMsg"></div></div></section>
+  <section class="cam"><h2><span>Domo (Bunge y el mar)</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camDomo" muted playsinline autoplay controls></video><div class="camMsg" id="camDomoMsg"></div></div></section>
+</div>
+
+<div class="grid">
+  <section class="card" id="now"><h2>Ahora</h2><div id="nowBody">—</div></section>
+  <section class="card" id="sunmoon"><h2>Sol y luna</h2><div id="sunmoonBody">—</div></section>
+
+  <section class="card wide" id="telpin"><h2>Estación Telpin (Pinamar)</h2><div id="telpinBody">—</div></section>
+
+  <section class="card wide"><h2>Temperatura y humedad (48 h)</h2>
+    <div id="tempChart"></div>
+    <div class="legend"><span><i class="dot" style="background:#fff"></i>Temperatura °C</span><span><i class="dot" style="background:#4A90E2"></i>Humedad %</span></div>
+  </section>
+
+  <section class="card wide"><h2>Viento: velocidad, ráfagas y dirección</h2>
+    <div id="windChart"></div>
+    <div class="arrows" id="windArrows"></div>
+    <div class="legend"><span><i class="dot" style="background:var(--accent)"></i>Viento km/h</span><span><i class="dot" style="background:#F5A623"></i>Ráfagas km/h</span><span>Flecha: hacia dónde sopla · letras: de dónde viene</span></div>
+  </section>
+
+  <section class="card"><h2>Lluvia por hora</h2>
+    <div id="rainChart"></div>
+    <div class="row" style="margin-top:8px">
+      <div class="stat"><span>Lluvia total 48 h</span><b id="rainTotal">—</b></div>
+      <div class="stat"><span>Lluvia máxima por hora</span><b id="rainPeak">—</b></div>
+    </div>
+    <div class="note" id="rainNote"></div>
+  </section>
+
+  <section class="card"><h2>Mareas Pinamar (tablademareas.com)</h2>
+    <div class="row" id="tideBody">—</div>
+    <div class="note">Horas locales. Alturas en metros.</div>
+  </section>
+
+</div>
+
+<script src="hls.min.js"></script>
+<script>
+const LAT = -37.10, LON = -56.86, TZ = "America/Argentina/Buenos_Aires";
+const COMPASS = ["N","NE","E","SE","S","SO","O","NO"];
+const WX = {0:"Despejado",1:"Mayormente despejado",2:"Parcialmente nublado",3:"Nublado",45:"Niebla",48:"Niebla",51:"Llovizna",53:"Llovizna",55:"Llovizna",61:"Lluvia",63:"Lluvia",65:"Lluvia fuerte",80:"Chubascos",81:"Chubascos",82:"Chubascos fuertes",95:"Tormenta",96:"Tormenta",99:"Tormenta"};
+const $ = id => document.getElementById(id);
+const fmt = (v, d=0) => (v == null ? "—" : Number(v).toFixed(d).replace(".", ","));
+const hh = d => d.toLocaleTimeString("es-AR", {hour:"2-digit", minute:"2-digit", hour12:false, timeZone:TZ});
+
+function sunTimes(ms) {
+  const r = Math.PI / 180, noon = Date.parse(new Date(ms - 108e5).toISOString().slice(0, 10) + "T12:00:00-03:00"), J = noon / 86400000 + 2440587.5, n = Math.round(J - 2451545 + 0.0008);
+  const Js = n - LON / 360, M = (357.5291 + 0.98560028 * Js) % 360, Mr = M * r;
+  const C = 1.9148 * Math.sin(Mr) + 0.02 * Math.sin(2 * Mr) + 0.0003 * Math.sin(3 * Mr);
+  const L = ((M + C + 180 + 102.9372) % 360) * r;
+  const Jt = 2451545 + Js + 0.0053 * Math.sin(Mr) - 0.0069 * Math.sin(2 * L);
+  const sinD = Math.sin(L) * Math.sin(23.44 * r), cosD = Math.cos(Math.asin(sinD));
+  const w = Math.acos((Math.sin(-0.833 * r) - Math.sin(LAT * r) * sinD) / (Math.cos(LAT * r) * cosD)) / r;
+  const toMs = j => (j - 2440587.5) * 86400000;
+  return { rise: new Date(toMs(Jt - w / 360)), set: new Date(toMs(Jt + w / 360)) };
+}
+
+function moon(ms) {
+  const P = 29.530588853, age = (((ms / 86400000 + 2440587.5 - 2451550.1) % P) + P) % P;
+  const names = ["Luna nueva","Creciente","Cuarto creciente","Gibosa creciente","Luna llena","Gibosa menguante","Cuarto menguante","Menguante"];
+  return { name: names[Math.floor((age / P) * 8 + 0.5) % 8], illum: Math.round((1 - Math.cos(2 * Math.PI * age / P)) / 2 * 100) };
+}
+
+const COMPASS16 = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSO","SO","OSO","O","ONO","NO","NNO"];
+function nowIndex(times) { return (Date.now() - new Date(times[0] + ":00-03:00").getTime()) / 3600000; }
+const nowClock = () => new Date().toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
+
+function svgChart2(series, o) {
+  const W = 640, H = o.H || 230, pad = 24, padT = 46, padB = o.padB || 36, n = o.n;
+  const all = series.flatMap(s => s.vals.filter(v => v != null));
+  const min = o.min ?? Math.min(0, ...all), max = Math.max(o.min ?? 0, ...all, 0.01) * 1.15;
+  const x = i => pad + (i / (n - 1)) * (W - 2 * pad), y = v => H - padB - ((v - min) / (max - min)) * (H - padB - padT);
+  const ST = ' stroke="#0F2A39" stroke-width="4" paint-order="stroke" stroke-linejoin="round"';
+  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${o.label}">`;
+  for (let k = 0; k <= 4; k++) { const yy = H - padB - (k / 4) * (H - padB - padT); out += `<line x1="${pad}" x2="${W - pad}" y1="${yy}" y2="${yy}" stroke="#ffffff22"/>`; }
+  series.forEach(s => {
+    if (s.type === "bar") {
+      const bw = Math.max(3, (W - 2 * pad) / n * 0.7);
+      s.vals.forEach((v, i) => { if (v == null) return; out += `<rect x="${x(i) - bw / 2}" y="${y(v)}" width="${bw}" height="${Math.max(0, H - padB - y(v))}" rx="2" fill="${s.color}"/>`; });
+    } else {
+      const pts = s.vals.map((v, i) => v == null ? null : `${x(i)},${y(v)}`).filter(Boolean);
+      out += `<polyline points="${pts.join(" ")}" fill="none" stroke="${s.color}" stroke-width="2.5" stroke-linejoin="round"/>`;
+    }
+  });
+  if (o.nowIdx != null && o.nowIdx >= 0 && o.nowIdx <= n - 1) {
+    const nx = x(o.nowIdx).toFixed(1), tx = Math.min(W - 90, Math.max(90, +nx));
+    out += `<line x1="${nx}" x2="${nx}" y1="36" y2="${H - padB}" stroke="#F5A623" stroke-width="2.5" stroke-dasharray="5 4"/>`;
+    out += `<rect x="${tx - 90}" y="1" width="180" height="34" rx="17" fill="#F5A623"/><text x="${tx}" y="25" fill="#06222a" font-size="22" font-weight="700" text-anchor="middle">AHORA ${o.nowTxt}</text>`;
+  }
+  series.forEach(s => (s.text || []).forEach((tx, i) => {
+    if (tx == null || i % (s.every || 1) || s.vals[i] == null) return;
+    const py = s.pos === "base" ? H - padB - 5 : s.pos === "below" ? y(s.vals[i]) + 18 : y(s.vals[i]) - 8;
+    out += `<text x="${x(i).toFixed(1)}" y="${py.toFixed(1)}" fill="${s.tcolor || "#fff"}" font-size="23" font-weight="700" text-anchor="middle"${ST}>${tx}</text>`;
+  }));
+  if (o.dirs) o.dirs.forEach((d, i) => {
+    if (i % 6) return;
+    const cx = x(i).toFixed(1), cy = H - padB + 20;
+    out += `<text x="${cx}" y="${cy + 7}" fill="#4FE0D0" font-size="30" text-anchor="middle" transform="rotate(${d + 180} ${cx} ${cy})">↑</text><text x="${cx}" y="${cy + 36}" fill="#FFFFFFCC" font-size="20" text-anchor="middle">${COMPASS16[Math.round(d / 22.5) % 16]}</text>`;
+  });
+  o.labels.forEach((l, i) => { if (i % 6 === 0) out += `<text x="${x(i)}" y="${H - 5}" fill="#FFFFFFCC" font-size="21" text-anchor="middle">${l}</text>`; });
+  return out + "</svg>";
+}
+
+function render(f, m) {
+  const c = f.current, now = new Date(c.time + ":00-03:00");
+  $("nowBody").innerHTML = `
+    <div class="row" style="align-items:flex-end"><div class="big">${fmt(c.temperature_2m, 1)} °C</div>
+      <div style="color:var(--gray);padding-bottom:8px">${WX[c.weather_code] ?? ""}</div></div>
+    <div class="row" style="margin-top:10px">
+      <div class="stat"><span>Humedad</span><b>${fmt(c.relative_humidity_2m)} %</b></div>
+      <div class="stat"><span>Viento</span><b>${fmt(c.wind_speed_10m)} km/h ${COMPASS[Math.round(c.wind_direction_10m / 45) % 8]}</b></div>
+      <div class="stat"><span>Ráfagas</span><b>${fmt(c.wind_gusts_10m)} km/h</b></div>
+      <div class="stat"><span>Lluvia (última hora)</span><b>${fmt(c.precipitation, 1)} mm</b></div>
+    </div>`;
+
+  const sunToday = sunTimes(now.getTime());
+  $("sunmoonBody").innerHTML = `
+    <div class="row">
+      <div class="stat"><span>Salida del sol (aprox.)</span><b>${hh(sunToday.rise)}</b></div>
+      <div class="stat"><span>Puesta del sol (aprox.)</span><b>${hh(sunToday.set)}</b></div>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <div class="stat"><span>Fase de la luna</span><b>${m.name}</b></div>
+      <div class="stat"><span>Iluminación</span><b>${m.illum} %</b></div>
+    </div>`;
+
+  const h = f.hourly, labels = h.time.map(t => t.slice(11, 16)), n = h.time.length;
+  const rain = h.precipitation.map(v => v ?? 0);
+  const total = rain.reduce((a, b) => a + b, 0), peak = Math.max(...rain);
+  $("rainTotal").textContent = fmt(total, 1) + " mm";
+  $("rainPeak").textContent = fmt(peak, 1) + " mm/h";
+  $("rainNote").textContent = peak >= 10 ? "Hay tramos de lluvia fuerte o tormenta: revisá las barras más altas." : "Sin tormenta fuerte prevista en estas 48 horas.";
+
+  const nowIdx = nowIndex(h.time), nowTxt = nowClock();
+  $("tempChart").innerHTML = svgChart2([
+    { vals: h.relative_humidity_2m.map(v => v / 2), color: "#4A90E2", type: "bar", text: h.relative_humidity_2m.map(v => v + "%"), every: 6, pos: "base", tcolor: "#BFE0FF" },
+    { vals: h.temperature_2m, color: "#fff", type: "line", text: h.temperature_2m.map(v => fmt(v, 0) + "°C"), every: 6, pos: "above" }
+  ], { n, labels, label: "Temperatura y humedad", min: 0, H: 340, nowIdx, nowTxt });
+  $("windChart").innerHTML = svgChart2([
+    { vals: h.wind_gusts_10m, color: "#F5A623", type: "line", text: h.wind_gusts_10m.map(v => fmt(v, 0)), every: 6, pos: "above", tcolor: "#F5A623" },
+    { vals: h.wind_speed_10m, color: "#4FE0D0", type: "line", text: h.wind_speed_10m.map(v => fmt(v, 0)), every: 6, pos: "below", tcolor: "#4FE0D0" }
+  ], { n, labels, label: "Viento y ráfagas", min: 0, H: 400, padB: 90, dirs: h.wind_direction_10m, nowIdx, nowTxt });
+  $("windArrows").innerHTML = "";
+  $("rainChart").innerHTML = svgChart2([{ vals: rain, color: "#4A90E2", type: "bar", text: rain.map(v => v > 0 ? fmt(v, 1) : null), every: 1, pos: "above" }], { n, labels, label: "Lluvia por hora", min: 1, H: 280, nowIdx, nowTxt });
+  $("upd").textContent = "Hora actual " + nowTxt + " · datos " + f.current.time.slice(11, 16);
+}
+
+let FC;
+function load() {
+  $("status").textContent = "";
+  try { render(FC, moon(Date.now())); }
+  catch (e) { $("status").textContent = "No pude cargar los datos: " + e.message; $("upd").textContent = "Sin datos"; }
+}
+let TELPIN;
+function renderExtra() {
+  const t = TELPIN;
+  $("telpinBody").innerHTML = `<div class="row"><div class="stat"><span>Temperatura</span><b>${t.temp} °C (sensación ${t.feels})</b></div><div class="stat"><span>Humedad</span><b>${t.hum} %</b></div><div class="stat"><span>Viento</span><b>${t.wind}</b></div><div class="stat"><span>Ráfaga</span><b>${t.gust}</b></div><div class="stat"><span>Lluvia hoy</span><b>${t.rainToday}</b></div><div class="stat"><span>Última lluvia</span><b>${t.lastRain}</b></div><div class="stat"><span>Máxima / mínima</span><b>${t.max} / ${t.min}</b></div><div class="stat"><span>Sol / luna</span><b>${t.sun} · ${t.moon}</b></div></div>${t.warn ? `<div class="err" style="margin-top:10px">${t.warn}</div>` : ""}<div class="note" style="margin-top:6px">Fuente: estación Telpin · generado ${t.generado}</div>`;
+  renderTides();
+}
+let TIDE_E;
+function renderTides() {
+  const E = TIDE_E.map(([s,h,k]) => ({ t: new Date(s + ":00-03:00").getTime(), h, k }));
+  const t0 = new Date(TIDE_E[0][0].slice(0, 10) + "T00:00:00-03:00").getTime(), t1 = t0 + 48 * 3600000;
+  const W = 640, H = 330, P = 30, HMAX = 2.4;
+  const X = t => P + (t - t0) / (t1 - t0) * (W - 2 * P), Y = v => H - P - (v / HMAX) * (H - 2 * P);
+  const pts = [];
+  for (let i = 0; i < E.length - 1; i++) {
+    const a = E[i], b = E[i + 1];
+    for (let s = 0; s <= 24; s++) { const u = s / 24; pts.push([X(a.t + (b.t - a.t) * u), Y(a.h + (b.h - a.h) * (1 - Math.cos(Math.PI * u)) / 2)]); }
+  }
+  const line = "M" + pts.map(p => p[0].toFixed(1) + "," + p[1].toFixed(1)).join(" L");
+  const area = line + ` L${X(E[E.length - 1].t).toFixed(1)},${H - P} L${X(E[0].t).toFixed(1)},${H - P} Z`;
+  const fmtT = t => new Date(t).toLocaleTimeString("es-AR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: TZ });
+  let svg = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Mareas, hoy y mañana"><defs><linearGradient id="seaG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4FE0D0" stop-opacity=".6"/><stop offset="1" stop-color="#163846" stop-opacity=".25"/></linearGradient></defs>`;
+  svg += `<line x1="${X(t0 + 864e5)}" x2="${X(t0 + 864e5)}" y1="${P}" y2="${H - P}" stroke="#ffffff55" stroke-dasharray="3 4"/>`;
+  svg += `<path d="${area}" fill="url(#seaG)"/><path d="${line}" fill="none" stroke="#4FE0D0" stroke-width="3" stroke-linejoin="round"/>`;
+  E.forEach(e => {
+    const above = e.k === "H";
+    svg += `<circle cx="${X(e.t).toFixed(1)}" cy="${Y(e.h).toFixed(1)}" r="5" fill="#fff"/>`;
+    svg += `<text x="${X(e.t).toFixed(1)}" y="${(Y(e.h) + (above ? -12 : 28)).toFixed(1)}" fill="#fff" font-size="23" font-weight="700" text-anchor="middle" stroke="#0F2A39" stroke-width="4" paint-order="stroke">${fmtT(e.t)}</text>`;
+  });
+  const now = Date.now();
+  if (now >= t0 && now <= t1) svg += `<line x1="${X(now).toFixed(1)}" x2="${X(now).toFixed(1)}" y1="${P}" y2="${H - P}" stroke="#F5A623" stroke-width="2" stroke-dasharray="5 4"/>`;
+  svg += `</svg>`;
+  const dayList = k => E.filter(e => e.t >= t0 + k * 864e5 && e.t < t0 + (k + 1) * 864e5);
+  const dayName = k => new Date(t0 + k * 864e5 + 432e5).toLocaleDateString("es-AR", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: TZ });
+  const lst = [0, 1].map(k => `<div style="flex:1 1 140px;white-space:nowrap"><b>${dayName(k)}</b><br>${dayList(k).map(e => `${e.k === "H" ? "▲ Pleamar" : "▼ Baja"} ${fmtT(e.t)} · <b>${e.h.toFixed(1).replace(".", ",")} m</b>`).join("<br>")}</div>`).join("");
+  $("tideBody").innerHTML = `<div style="width:100%">${svg}</div><div class="row" style="width:100%;gap:16px;margin-top:6px;font-size:14px">${lst}</div>`;
+}
+const FORECAST = `https://api.open-meteo.com/v1/forecast?latitude=${LAT}&longitude=${LON}&current=temperature_2m,relative_humidity_2m,precipitation,weather_code,wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_days=2&timezone=America%2FArgentina%2FBuenos_Aires`;
+async function boot() {
+  try {
+    const [f, d] = await Promise.all([
+      fetch(FORECAST).then(r => { if (!r.ok) throw new Error("Open-Meteo " + r.status); return r.json(); }),
+      fetch("datos.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error("datos.json " + r.status); return r.json(); })
+    ]);
+    FC = f; TELPIN = d.telpin; TIDE_E = d.mareas;
+    load(); renderExtra();
+    const horas = (Date.now() - new Date(d.generado).getTime()) / 36e5;
+    if (horas > 3) $("status").textContent = "Estación Telpin y mareas sin actualizar desde hace " + Math.round(horas) + " h.";
+  } catch (e) {
+    $("status").textContent = "No pude cargar los datos: " + e.message;
+    $("upd").textContent = "Sin datos";
+  }
+}
+boot();
+setInterval(boot, 10 * 60 * 1000);
+
+// Cámaras en vivo (señales HLS de Telpin, HTTPS). Mudas al inicio; tocá el video para activar sonido.
+const CAMS = [
+  { id: "camPlanta", url: "https://mistserver.telpin.com.ar:8443/hls/planta/index.m3u8" },
+  { id: "camMuelle", url: "https://mistserver.telpin.com.ar:8443/hls/muelle/index.m3u8" },
+  { id: "camDomo",   url: "https://mistserver.telpin.com.ar:8443/hls/bypdomo/index.m3u8" }
+];
+const players = [];
+function startCam(c) {
+  const v = document.getElementById(c.id), msg = document.getElementById(c.id + "Msg");
+  const fail = t => { msg.textContent = t; msg.style.display = "block"; };
+  v.addEventListener("playing", () => { msg.style.display = "none"; });
+  if (window.Hls && Hls.isSupported()) {
+    const hls = new Hls({ capLevelToPlayerSize: true });
+    players.push(hls);
+    hls.loadSource(c.url); hls.attachMedia(v);
+    hls.on(Hls.Events.MANIFEST_PARSED, () => v.play().catch(() => {}));
+    hls.on(Hls.Events.ERROR, (_, d) => {
+      if (!d.fatal) return;
+      fail("Sin señal, reintentando…");
+      if (d.type === Hls.ErrorTypes.NETWORK_ERROR) setTimeout(() => hls.startLoad(), 5000);
+      else if (d.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
+      else { hls.destroy(); setTimeout(() => startCam(c), 8000); }
+    });
+  } else if (v.canPlayType("application/vnd.apple.mpegurl")) { v.src = c.url; v.play().catch(() => {}); }
+  else fail("Este navegador no reproduce la señal.");
+}
+CAMS.forEach(startCam);
+// Con la pestaña en segundo plano se corta la descarga para no gastar datos.
+document.addEventListener("visibilitychange", () => players.forEach(h => document.hidden ? h.stopLoad() : h.startLoad()));
+</script>
+<div class="foot">Cámaras: Telpin · Pronóstico: Open-Meteo · Estación: Telpin · Mareas: tablademareas.com</div>
+</body>
+</html>
