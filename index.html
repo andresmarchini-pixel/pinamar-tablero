@@ -72,7 +72,7 @@
   <section class="card" id="now"><h2>Ahora</h2><div id="nowBody">—</div></section>
   <section class="card" id="sunmoon"><h2>Sol y luna</h2><div id="sunmoonBody">—</div></section>
 
-  <section class="card wide" id="telpin"><h2>Estación Telpin (Pinamar)</h2><div id="telpinBody">—</div></section>
+  <section class="card wide" id="telpin"><h2>Observación oficial SMN</h2><div id="telpinBody">—</div></section>
 
   <section class="card wide"><h2>Temperatura y humedad (48 h)</h2>
     <div id="tempChart"></div>
@@ -221,7 +221,7 @@ function load() {
 let TELPIN;
 function renderExtra() {
   const t = TELPIN;
-  $("telpinBody").innerHTML = `<div class="row"><div class="stat"><span>Temperatura</span><b>${t.temp} °C (sensación ${t.feels})</b></div><div class="stat"><span>Humedad</span><b>${t.hum} %</b></div><div class="stat"><span>Viento</span><b>${t.wind}</b></div><div class="stat"><span>Ráfaga</span><b>${t.gust}</b></div><div class="stat"><span>Lluvia hoy</span><b>${t.rainToday}</b></div><div class="stat"><span>Última lluvia</span><b>${t.lastRain}</b></div><div class="stat"><span>Máxima / mínima</span><b>${t.max} / ${t.min}</b></div><div class="stat"><span>Sol / luna</span><b>${t.sun} · ${t.moon}</b></div></div>${t.warn ? `<div class="err" style="margin-top:10px">${t.warn}</div>` : ""}<div class="note" style="margin-top:6px">Fuente: estación Telpin · generado ${t.generado}</div>`;
+  $("telpinBody").innerHTML = `<div class="row"><div class="stat"><span>Estado</span><b>${t.estado}</b></div><div class="stat"><span>Temperatura</span><b>${t.temp} °C${t.feels ? " (sensación " + t.feels + ")" : ""}</b></div><div class="stat"><span>Humedad</span><b>${t.hum} %</b></div><div class="stat"><span>Viento</span><b>${t.wind}</b></div><div class="stat"><span>Presión</span><b>${t.press} hPa</b></div><div class="stat"><span>Visibilidad</span><b>${t.vis}</b></div></div><div class="note" style="margin-top:6px">Fuente: Servicio Meteorológico Nacional (SMN), estación ${t.estacion}, la más cercana a Pinamar (no hay estación SMN en la ciudad). Observación de las ${t.hora} del ${t.fecha}.</div>`;
   renderTides();
 }
 let TIDE_E;
@@ -261,10 +261,10 @@ async function boot() {
       fetch(FORECAST).then(r => { if (!r.ok) throw new Error("Open-Meteo " + r.status); return r.json(); }),
       fetch("datos.json?t=" + Date.now()).then(r => { if (!r.ok) throw new Error("datos.json " + r.status); return r.json(); })
     ]);
-    FC = f; TELPIN = d.telpin; TIDE_E = d.mareas;
+    FC = f; TELPIN = d.smn; TIDE_E = d.mareas;
     load(); renderExtra();
     const horas = (Date.now() - new Date(d.generado).getTime()) / 36e5;
-    if (horas > 3) $("status").textContent = "Estación Telpin y mareas sin actualizar desde hace " + Math.round(horas) + " h.";
+    if (horas > 3) $("status").textContent = "Observación SMN y mareas sin actualizar desde hace " + Math.round(horas) + " h.";
   } catch (e) {
     $("status").textContent = "No pude cargar los datos: " + e.message;
     $("upd").textContent = "Sin datos";
@@ -303,6 +303,6 @@ CAMS.forEach(startCam);
 // Con la pestaña en segundo plano se corta la descarga para no gastar datos.
 document.addEventListener("visibilitychange", () => players.forEach(h => document.hidden ? h.stopLoad() : h.startLoad()));
 </script>
-<div class="foot">Cámaras: Telpin · Pronóstico: Open-Meteo · Estación: Telpin · Mareas: tablademareas.com</div>
+<div class="foot">Cámaras: Telpin · Pronóstico: Open-Meteo · Observación: SMN · Mareas: tablademareas.com</div>
 </body>
 </html>

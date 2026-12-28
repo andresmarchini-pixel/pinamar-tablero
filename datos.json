@@ -1,19 +1,16 @@
 {
- "generado": "2026-12-28T11:13:36-03:00",
- "telpin": {
-  "temp": "25,1",
-  "feels": "29,7",
-  "hum": "100",
-  "wind": "11,3 km/h NNO",
-  "gust": "17,7 km/h",
-  "rainToday": "0,0 mm",
-  "lastRain": "26/12 07:05",
-  "max": "25,2 °C a las 11:07",
-  "min": "15,9 °C a las 01:51",
-  "sun": "05:28 / 20:10",
-  "moon": "Gibosa menguante",
-  "warn": "Condiciones excepcionales, Tormentoso con chubascos intensos!! (texto de la estación; no confirmado por el SMN)",
-  "generado": "28/12 11:12"
+ "generado": "2026-12-28T11:35:07-03:00",
+ "smn": {
+  "estado": "Algo nublado",
+  "temp": "23.3",
+  "feels": null,
+  "hum": "60",
+  "wind": "14 km/h Noroeste",
+  "press": "1015.3",
+  "vis": "15 km",
+  "fecha": "28-diciembre-2026",
+  "hora": "10:00",
+  "estacion": "Villa Gesell Aero"
  },
  "mareas": [
   [

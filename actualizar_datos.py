@@ -1,4 +1,4 @@
-"""Actualiza datos.json (estacion Telpin + mareas) para el tablero publico.
+"""Actualiza datos.json (observacion oficial SMN + mareas) para el tablero publico.
 Lo ejecuta GitHub Actions cada 30 minutos. Usa solo la libreria estandar."""
 import datetime as dt
 import json
@@ -10,10 +10,21 @@ from pathlib import Path
 
 TZ_OFFSET = dt.timezone(dt.timedelta(hours=-3))  # Buenos Aires
 UA = "TableroPinamar/1.0 (uso personal sin fines de lucro; datos publicos)"
-TELPIN_URL = "https://eltiempo.telpin.com.ar/clima.json"
 MAREAS_URL = "https://tablademareas.com/ar/buenos-aires/pinamar"
-MOSTRAR_AVISO_ESTACION = True
 SALIDA = Path(__file__).resolve().parent / "datos.json"
+
+
+def http_get_bytes(url, intentos=3, timeout=30):
+    ultimo = None
+    for k in range(intentos):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            ultimo = e
+            time.sleep(2 * (k + 1))
+    raise RuntimeError(f"No pude leer {url}: {ultimo}")
 
 
 def http_get(url, intentos=3):
@@ -30,26 +41,32 @@ def http_get(url, intentos=3):
 
 
 # ---------------------------------------------------------------- datos
-def datos_telpin():
-    j = json.loads(http_get(TELPIN_URL))
-    a, h, s = j["ahora"], j["hoy"], j["astro"]
-    ult = a.get("ultimaLluvia", "")
-    m = re.match(r"\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)", ult)
-    ultima = f"{m.group(2)}/{m.group(1)} {m.group(3)}" if m else (ult or "—")
-    g = j["generado"]
-    mg = re.match(r"\d{4}-(\d\d)-(\d\d) (\d\d:\d\d)", g)
-    generado = f"{mg.group(2)}/{mg.group(1)} {mg.group(3)}" if mg else g
-    aviso = ""
-    if MOSTRAR_AVISO_ESTACION and a.get("pronostico"):
-        aviso = a["pronostico"] + " (texto de la estación; no confirmado por el SMN)"
-    return {
-        "temp": a["temp"], "feels": a["sensacion"], "hum": a["hum"],
-        "wind": f"{a['vientoActual']} km/h {a['direccionTxt']}", "gust": f"{a['rafaga']} km/h",
-        "rainToday": f"{a['lluviaHoy']} mm", "lastRain": ultima,
-        "max": f"{h['tempMax']} °C a las {h['tempMaxT']}", "min": f"{h['tempMin']} °C a las {h['tempMinT']}",
-        "sun": f"{s['salidaSol']} / {s['puestaSol']}", "moon": s["faseLunar"],
-        "warn": aviso, "generado": generado,
-    }
+SMN_URL = "https://ssl.smn.gob.ar/dpd/zipopendata.php?dato=tiepre"
+SMN_ESTACION = "Villa Gesell"  # estacion oficial del SMN mas cercana a Pinamar (no hay estacion SMN en Pinamar)
+
+
+def datos_smn():
+    """Ultima observacion oficial del SMN (datos abiertos, 'Estado del tiempo presente')."""
+    import io
+    import zipfile
+    raw = http_get_bytes(SMN_URL)
+    z = zipfile.ZipFile(io.BytesIO(raw))
+    txt = z.read(z.namelist()[0]).decode("latin-1")
+    for linea in txt.splitlines():
+        c = [x.strip() for x in linea.split(";")]
+        if len(c) >= 10 and c[0].lower() == SMN_ESTACION.lower():
+            viento = re.sub(r"\s+", " ", c[8])
+            m = re.match(r"(.+?) (\d+)$", viento)
+            viento_txt = f"{int(m.group(2))} km/h {m.group(1)}" if m else viento
+            sens = c[6]
+            return {
+                "estado": c[3], "temp": c[5],
+                "feels": sens if re.match(r"^-?\d", sens) else None,
+                "hum": c[7], "wind": viento_txt,
+                "press": c[9].split("/")[0].strip(), "vis": c[4],
+                "fecha": c[1], "hora": c[2], "estacion": "Villa Gesell Aero",
+            }
+    raise RuntimeError("SMN: no aparece la estacion " + SMN_ESTACION)
 
 
 def _hora24(txt):
@@ -100,7 +117,7 @@ def datos_mareas():
 def main():
     datos = {
         "generado": dt.datetime.now(TZ_OFFSET).isoformat(timespec="seconds"),
-        "telpin": datos_telpin(),
+        "smn": datos_smn(),
         "mareas": datos_mareas(),
     }
     SALIDA.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
