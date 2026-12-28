@@ -45,11 +45,12 @@
     .stat b { font-size:16px; } .big { font-size:30px; }
   }
   html.solo-clima .camsnap { display:none; }
-  .cams { display:grid; gap:10px; grid-template-columns:1fr; margin-bottom:12px; }
-  @media (min-width:640px) { .cams { grid-template-columns:repeat(2,1fr); } }
-  @media (min-width:1280px) { .cams { grid-template-columns:repeat(4,1fr); } }
+  /* Pantallas grandes: la grilla de cámaras se sale del ancho del tablero y usa casi todo el ancho de la ventana */
+  .cams { display:grid; gap:12px; grid-template-columns:1fr; margin-bottom:12px; width:min(96vw,1900px); position:relative; left:50%; transform:translateX(-50%); }
+  @media (min-width:700px) { .cams { grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1700px) { .cams { grid-template-columns:repeat(4,1fr); } }
   .cam { background:var(--card); border-radius:14px; padding:8px; }
-  .cam h2 { font-size:13px; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center; }
+  .cam h2 { font-size:15px; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center; }
   .live { background:#E5484D; color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:2px 7px; letter-spacing:.06em; }
   .vbox { position:relative; aspect-ratio:16/9; background:#000; border-radius:10px; overflow:hidden; }
   .vbox video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; background:#000; }
@@ -304,7 +305,27 @@ function startCam(c) {
 }
 CAMS.forEach(startCam);
 // Con la pestaña en segundo plano se corta la descarga para no gastar datos.
-document.addEventListener("visibilitychange", () => players.forEach(h => document.hidden ? h.stopLoad() : h.startLoad()));
+document.addEventListener("visibilitychange", () => {
+  players.forEach(h => document.hidden ? h.stopLoad() : h.startLoad());
+  if (!document.hidden) CAMS.forEach(c => document.getElementById(c.id).play().catch(() => {}));
+});
+// Vigilante: cada 15 s fuerza el autoplay y, si una cámara quedó congelada (el tiempo no avanza), la reinicia.
+const ultimo = {};
+setInterval(() => {
+  if (document.hidden) return;
+  CAMS.forEach(c => {
+    const v = document.getElementById(c.id);
+    if (v.paused) v.play().catch(() => {});
+    const t = v.currentTime, prev = ultimo[c.id];
+    if (prev !== undefined && t === prev.t && Date.now() - prev.at > 30000) {
+      const i = players.findIndex(h => h.media === v);
+      if (i >= 0) { players[i].destroy(); players.splice(i, 1); }
+      startCam(c); ultimo[c.id] = { t: -1, at: Date.now() };
+    } else if (!prev || t !== prev.t) ultimo[c.id] = { t, at: Date.now() };
+  });
+}, 15000);
+// Refresco automático de toda la página cada 10 minutos, por si algo se traba.
+setTimeout(() => { location.href = location.pathname + "?r=" + Date.now(); }, 10 * 60 * 1000);
 </script>
 <div class="foot">Cámaras: Telpin · Pronóstico: Open-Meteo · Observación: SMN · Mareas: tablademareas.com</div>
 </body>
