@@ -46,7 +46,8 @@
   }
   html.solo-clima .camsnap { display:none; }
   .cams { display:grid; gap:10px; grid-template-columns:1fr; margin-bottom:12px; }
-  @media (min-width:900px) { .cams { grid-template-columns:repeat(3,1fr); } }
+  @media (min-width:640px) { .cams { grid-template-columns:repeat(2,1fr); } }
+  @media (min-width:1280px) { .cams { grid-template-columns:repeat(4,1fr); } }
   .cam { background:var(--card); border-radius:14px; padding:8px; }
   .cam h2 { font-size:13px; margin:0 0 6px; display:flex; justify-content:space-between; align-items:center; }
   .live { background:#E5484D; color:#fff; font-size:11px; font-weight:700; border-radius:6px; padding:2px 7px; letter-spacing:.06em; }
@@ -66,6 +67,7 @@
   <section class="cam"><h2><span>Planta depuradora</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camPlanta" muted playsinline autoplay controls></video><div class="camMsg" id="camPlantaMsg"></div></div></section>
   <section class="cam"><h2><span>Muelle</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camMuelle" muted playsinline autoplay controls></video><div class="camMsg" id="camMuelleMsg"></div></div></section>
   <section class="cam"><h2><span>Domo (Bunge y el mar)</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camDomo" muted playsinline autoplay controls></video><div class="camMsg" id="camDomoMsg"></div></div></section>
+  <section class="cam"><h2><span>La Rambla II (Ostende)</span><span class="live">EN VIVO</span></h2><div class="vbox"><video id="camRambla2" muted playsinline autoplay controls></video><div class="camMsg" id="camRambla2Msg"></div></div></section>
 </div>
 
 <div class="grid">
@@ -277,7 +279,8 @@ setInterval(boot, 10 * 60 * 1000);
 const CAMS = [
   { id: "camPlanta", url: "https://mistserver.telpin.com.ar:8443/hls/planta/index.m3u8" },
   { id: "camMuelle", url: "https://mistserver.telpin.com.ar:8443/hls/muelle/index.m3u8" },
-  { id: "camDomo",   url: "https://mistserver.telpin.com.ar:8443/hls/bypdomo/index.m3u8" }
+  { id: "camDomo",   url: "https://mistserver.telpin.com.ar:8443/hls/bypdomo/index.m3u8" },
+  { id: "camRambla2", url: "https://mistserver.telpin.com.ar:8443/hls/ramblaloft/index.m3u8" }
 ];
 const players = [];
 function startCam(c) {
