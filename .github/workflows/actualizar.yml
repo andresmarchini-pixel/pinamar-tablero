@@ -1,7 +1,7 @@
 name: Actualizar datos
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "23 */6 * * *"   # respaldo cada 6 h; la actualizacion cada 30 min la hace PTLC2
   workflow_dispatch:
 permissions:
   contents: write
