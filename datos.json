@@ -1,17 +1,16 @@
 {
- "generado": "2026-12-30T14:08:22-03:00",
+ "generado": "2026-12-30T14:37:05-03:00",
  "smn": {
-  "estado": "Nublado",
-  "temp": "17.5",
+  "estado": "Cubierto",
+  "temp": "16.5",
   "feels": null,
-  "hum": "58",
+  "hum": "55",
   "wind": "16 km/h Sudeste",
-  "press": "1010.4",
+  "press": "1010.6",
   "vis": "10 km",
   "fecha": "30-diciembre-2026",
-  "hora": "11:00",
-  "estacion": "Villa Gesell Aero",
-  "desactualizado": true
+  "hora": "14:00",
+  "estacion": "Villa Gesell Aero"
  },
  "mareas": [
   [
