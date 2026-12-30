@@ -114,14 +114,42 @@ def datos_mareas():
     return resultado
 
 
+def _previos():
+    """Datos de la corrida anterior, para no perder todo si una fuente falla un rato."""
+    try:
+        return json.loads(SALIDA.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {}
+
+
 def main():
+    previos = _previos()
+    avisos = []
+    try:
+        smn = datos_smn()
+    except Exception as e:  # noqa: BLE001
+        # La estacion Villa Gesell Aero a veces no figura en el archivo del SMN
+        # (sobre todo de noche): se mantiene la ultima observacion valida.
+        smn = previos.get("smn")
+        avisos.append(f"SMN: {e}")
+        if smn:
+            smn = dict(smn, desactualizado=True)
+    try:
+        mareas = datos_mareas()
+    except Exception as e:  # noqa: BLE001
+        mareas = previos.get("mareas")
+        avisos.append(f"Mareas: {e}")
+    for a in avisos:
+        print("AVISO:", a, "- se conserva el dato anterior", file=sys.stderr)
+    if not smn or not mareas:
+        raise RuntimeError("; ".join(avisos) or "sin datos")
     datos = {
         "generado": dt.datetime.now(TZ_OFFSET).isoformat(timespec="seconds"),
-        "smn": datos_smn(),
-        "mareas": datos_mareas(),
+        "smn": smn,
+        "mareas": mareas,
     }
     SALIDA.write_text(json.dumps(datos, ensure_ascii=False, indent=1), encoding="utf-8")
-    print("datos.json actualizado", datos["generado"])
+    print("datos.json actualizado", datos["generado"], "(con avisos)" if avisos else "")
 
 
 if __name__ == "__main__":
