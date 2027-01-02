@@ -1,17 +1,16 @@
 {
- "generado": "2027-01-02T15:37:19-03:00",
+ "generado": "2027-01-02T16:07:06-03:00",
  "smn": {
   "estado": "Algo nublado",
-  "temp": "24",
+  "temp": "23.5",
   "feels": null,
-  "hum": "54",
-  "wind": "3 km/h Norte",
-  "press": "1021.2",
+  "hum": "67",
+  "wind": "16 km/h Noreste",
+  "press": "1019.4",
   "vis": "10 km",
   "fecha": "02-enero-2027",
-  "hora": "12:00",
-  "estacion": "Villa Gesell Aero",
-  "desactualizado": true
+  "hora": "15:00",
+  "estacion": "Villa Gesell Aero"
  },
  "mareas": [
   [
