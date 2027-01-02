@@ -1,5 +1,5 @@
 {
- "generado": "2027-01-01T20:37:06-03:00",
+ "generado": "2027-01-01T21:07:06-03:00",
  "smn": {
   "estado": "Despejado",
   "temp": "19",
@@ -10,7 +10,8 @@
   "vis": "15 km",
   "fecha": "01-enero-2027",
   "hora": "08:00",
-  "estacion": "Villa Gesell Aero"
+  "estacion": "Villa Gesell Aero",
+  "desactualizado": true
  },
  "mareas": [
   [
